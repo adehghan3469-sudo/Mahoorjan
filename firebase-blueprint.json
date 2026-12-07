@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Farmer or agricultural consultant profile authenticated via Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "officeRole": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "officeRole", "createdAt"]
+    },
+    "Farm": {
+      "title": "Farm",
+      "description": "Drawn agricultural parcel polygon and agronomic profile owned by a farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cropType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "cultivar": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "irrigationType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "plantingDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "polygon": {
+          "type": "array",
+          "description": "List of { lat, lng } boundary vertices (3 to 200)."
+        },
+        "centroid": {
+          "type": "object",
+          "description": "Centroid coordinate { lat, lng }."
+        },
+        "areaHectares": {
+          "type": "number"
+        },
+        "perimeterMeters": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "region",
+        "cropType",
+        "cultivar",
+        "irrigationType",
+        "plantingDate",
+        "polygon",
+        "centroid",
+        "areaHectares",
+        "perimeterMeters",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FarmOperation": {
+      "title": "FarmOperation",
+      "description": "Agronomic field operation logged under a farm (planting, spraying, fertilizing, biostimulant, irrigation).",
+      "type": "object",
+      "properties": {
+        "farmId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["planting", "spraying", "fertilizing", "biostimulant", "irrigation", "other"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "materialName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "dosage": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "performedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "farmId",
+        "ownerId",
+        "type",
+        "title",
+        "materialName",
+        "dosage",
+        "performedAt",
+        "notes",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private farmer/consultant profile documents keyed by Firebase Auth UID."
+    },
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Agricultural parcel polygons and metadata owned by authenticated farmers."
+    },
+    "/farms/{farmId}/operations/{operationId}": {
+      "schema": { "$ref": "#/entities/FarmOperation" },
+      "description": "Field operations subcollection belonging to a parent farm parcel."
+    }
+  }
+}

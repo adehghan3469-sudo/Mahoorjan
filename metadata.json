@@ -1,0 +1,6 @@
+{
+  "name": "ماهور | سامانه کشاورزی دقیق و پایش ماهواره‌ای",
+  "description": "پلتفرم دفتر فنی مهندسی و مشاوره کشاورزی ماهور برای ترسیم پلیگون مزرعه، هواشناسی کشاورزی، ثبت عملیات کاشت و سمپاشی و پایش سبزینگی ماهواره‌ای (NDVI)",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

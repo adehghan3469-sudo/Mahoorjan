@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLatLngMap(pt) {
+      return pt is map &&
+        pt.keys().hasAll(['lat', 'lng']) &&
+        pt.keys().hasOnly(['lat', 'lng']) &&
+        pt.lat is number &&
+        pt.lng is number &&
+        pt.lat >= -90 &&
+        pt.lat <= 90 &&
+        pt.lng >= -180 &&
+        pt.lng <= 180;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'officeRole', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'officeRole', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.officeRole is string &&
+        data.officeRole.size() >= 1 &&
+        data.officeRole.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFarm(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'region',
+          'cropType',
+          'cultivar',
+          'irrigationType',
+          'plantingDate',
+          'polygon',
+          'centroid',
+          'areaHectares',
+          'perimeterMeters',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'region',
+          'cropType',
+          'cultivar',
+          'irrigationType',
+          'plantingDate',
+          'polygon',
+          'centroid',
+          'areaHectares',
+          'perimeterMeters',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.region is string &&
+        data.region.size() <= 120 &&
+        data.cropType is string &&
+        data.cropType.size() >= 1 &&
+        data.cropType.size() <= 80 &&
+        data.cultivar is string &&
+        data.cultivar.size() <= 80 &&
+        data.irrigationType is string &&
+        data.irrigationType.size() <= 80 &&
+        data.plantingDate is string &&
+        data.plantingDate.size() == 10 &&
+        data.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.polygon is list &&
+        data.polygon.size() >= 3 &&
+        data.polygon.size() <= 200 &&
+        isValidLatLngMap(data.polygon[0]) &&
+        isValidLatLngMap(data.centroid) &&
+        data.areaHectares is number &&
+        data.areaHectares > 0 &&
+        data.areaHectares <= 500000 &&
+        data.perimeterMeters is number &&
+        data.perimeterMeters > 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperation(data, farmId) {
+      return data.keys().hasAll([
+          'farmId',
+          'ownerId',
+          'type',
+          'title',
+          'materialName',
+          'dosage',
+          'performedAt',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'farmId',
+          'ownerId',
+          'type',
+          'title',
+          'materialName',
+          'dosage',
+          'performedAt',
+          'notes',
+          'createdAt'
+        ]) &&
+        data.farmId is string &&
+        data.farmId == farmId &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.type in ['planting', 'spraying', 'fertilizing', 'biostimulant', 'irrigation', 'other'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 140 &&
+        data.materialName is string &&
+        data.materialName.size() <= 140 &&
+        data.dosage is string &&
+        data.dosage.size() <= 80 &&
+        data.performedAt is string &&
+        data.performedAt.size() == 10 &&
+        data.performedAt.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.notes is string &&
+        data.notes.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isFarmOwner(farmId) {
+      return get(/databases/$(database)/documents/farms/$(farmId)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'officeRole']);
+      allow delete: if false;
+    }
+
+    match /farms/{farmId} {
+      allow get: if isSignedIn() && isValidId(farmId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(farmId) &&
+        isValidFarm(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(farmId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidFarm(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['plantingDate', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['polygon', 'centroid', 'areaHectares', 'perimeterMeters', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'cropType', 'cultivar', 'irrigationType', 'plantingDate', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(farmId) && existing().ownerId == request.auth.uid;
+
+      match /operations/{operationId} {
+        allow get: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+        allow list: if isSignedIn() &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+        allow create: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          isValidOperation(incoming(), farmId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/farms/$(farmId)) &&
+          isFarmOwner(farmId);
+        allow update: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId) &&
+          isValidOperation(incoming(), farmId) &&
+          incoming().farmId == existing().farmId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'materialName',
+            'dosage',
+            'performedAt',
+            'notes'
+          ]);
+        allow delete: if isSignedIn() &&
+          isValidId(farmId) &&
+          isValidId(operationId) &&
+          existing().ownerId == request.auth.uid &&
+          isFarmOwner(farmId);
+      }
+    }
+  }
+}
